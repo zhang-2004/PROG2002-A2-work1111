@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Charity Events - Home</title>
+  <!-- 引入Tailwind CSS（无需本地安装，通过CDN直接使用） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入图标库 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* 基础样式补充，确保页面布局正常 */
+    body { margin: 0; padding: 0; }
+    .container { width: 90%; max-width: 1200px; margin: 0 auto; }
+  </style>
+</head>
+<body class="bg-gray-100">
+  <!-- 导航栏 -->
+  <nav class="bg-indigo-600 text-white p-4">
+    <div class="container flex justify-between items-center">
+      <h1 class="text-2xl font-bold">Charity Events</h1>
+      <div class="space-x-6">
+        <a href="index.html" class="hover:text-indigo-200">Home</a>
+        <a href="search.html" class="hover:text-indigo-200">Search Events</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 主内容区 -->
+  <main class="container my-8">
+    <h2 class="text-3xl font-bold mb-6 text-center">Upcoming Events</h2>
+    
+    <!-- 加载状态提示 -->
+    <div id="loading" class="text-center py-10">
+      <i class="fas fa-spinner fa-spin text-2xl text-indigo-600"></i>
+      <p class="mt-2">Loading events...</p>
+    </div>
+    
+    <!-- 活动列表容器 -->
+    <div id="events-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+      <!-- 活动卡片将通过JS动态生成 -->
+    </div>
+    
+    <!-- 错误提示容器 -->
+    <div id="error" class="text-center py-10 text-red-500 hidden"></div>
+  </main>
+
+  <script>
+    // 页面加载后立即调用API获取活动数据
+    document.addEventListener('DOMContentLoaded', () => {
+      // 后端API地址（确保与后端启动的地址一致）
+      const apiUrl = 'http://localhost:3000/api/home/events';
+      
+      // 调用API
+      fetch(apiUrl)
+        .then(response => {
+          // 检查HTTP响应状态（200-299为成功）
+          if (!response.ok) {
+            throw new Error(`API请求失败，状态码: ${response.status}`);
+          }
+          return response.json(); // 解析JSON数据
+        })
+        .then(data => {
+          // 隐藏加载状态
+          document.getElementById('loading').classList.add('hidden');
+          
+          // 显示活动列表容器
+          const eventsList = document.getElementById('events-list');
+          eventsList.classList.remove('hidden');
+          
+          // 处理返回的数据
+          if (data.success && data.data.length > 0) {
+            // 遍历活动数据，生成卡片
+            data.data.forEach(event => {
+              const card = document.createElement('div');
+              card.className = 'bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow';
+              card.innerHTML = `
+                <div class="h-48 bg-cover bg-center" style="background-image: url('https://picsum.photos/seed/${event.event_id}/600/400')"></div>
+                <div class="p-5">
+                  <h3 class="text-xl font-bold mb-2">${event.event_name}</h3>
+                  <div class="space-y-2 text-gray-600">
+                    <p><i class="fas fa-calendar mr-2"></i>${new Date(event.event_date).toLocaleDateString()}</p>
+                    <p><i class="fas fa-map-marker mr-2"></i>${event.event_location}</p>
+                    <p><i class="fas fa-ticket mr-2"></i>$${event.event_ticket_price.toFixed(2)}</p>
+                    <p><i class="fas fa-tag mr-2"></i>${event.category_name}</p>
+                  </div>
+                  <div class="mt-4">
+                    <a href="detail.html?id=${event.event_id}" class="inline-block bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">
+                      View Details
+                    </a>
+                  </div>
+                </div>
+              `;
+              eventsList.appendChild(card);
+            });
+          } else {
+            // 无数据时显示提示
+            eventsList.innerHTML = '<p class="col-span-full text-center py-10 text-gray-500">No upcoming events found.</p>';
+          }
+        })
+        .catch(error => {
+          // 处理错误（如API不可用、跨域问题等）
+          document.getElementById('loading').classList.add('hidden');
+          const errorDiv = document.getElementById('error');
+          errorDiv.classList.remove('hidden');
+          errorDiv.innerHTML = `
+            <i class="fas fa-exclamation-circle text-2xl"></i>
+            <p class="mt-2">Failed to load events: ${error.message}</p>
+            <p class="text-sm mt-1">请检查后端服务是否启动（node app.js）</p>
+          `;
+          console.error('加载活动失败:', error);
+        });
+    });
+  </script>
+</body>
+</html>
