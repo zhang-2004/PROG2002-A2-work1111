@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search Events</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { margin: 0; padding: 0; }
+    .container { width: 90%; max-width: 1200px; margin: 0 auto; }
+  </style>
+</head>
+<body class="bg-gray-100">
+  <nav class="bg-indigo-600 text-white p-4">
+    <div class="container flex justify-between items-center">
+      <h1 class="text-2xl font-bold">Charity Events</h1>
+      <div class="space-x-6">
+        <a href="index.html" class="hover:text-indigo-200">Home</a>
+        <a href="search.html" class="hover:text-indigo-200 font-bold">Search Events</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container my-8">
+    <h2 class="text-3xl font-bold mb-6 text-center">Search Events</h2>
+    
+    <!-- 搜索表单 -->
+    <form id="search-form" class="bg-white p-6 rounded-lg shadow-md mb-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div>
+          <label for="date" class="block text-gray-700 mb-2">Date</label>
+          <input type="date" id="date" class="w-full p-2 border border-gray-300 rounded">
+        </div>
+        <div>
+          <label for="location" class="block text-gray-700 mb-2">Location</label>
+          <input type="text" id="location" placeholder="e.g., Central Park" class="w-full p-2 border border-gray-300 rounded">
+        </div>
+        <div>
+          <label for="category" class="block text-gray-700 mb-2">Category</label>
+          <select id="category" class="w-full p-2 border border-gray-300 rounded">
+            <option value="">All Categories</option>
+            <!-- 分类选项将通过JS动态加载 -->
+          </select>
+        </div>
+      </div>
+      <div class="mt-6 text-right">
+        <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700">
+          <i class="fas fa-search mr-2"></i>Search
+        </button>
+      </div>
+    </form>
+    
+    <!-- 搜索结果容器 -->
+    <div id="results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+      <!-- 结果将通过JS动态生成 -->
+    </div>
+    
+    <!-- 加载状态 -->
+    <div id="loading" class="text-center py-10 hidden">
+      <i class="fas fa-spinner fa-spin text-2xl text-indigo-600"></i>
+      <p class="mt-2">Searching...</p>
+    </div>
+    
+    <!-- 错误提示 -->
+    <div id="error" class="text-center py-10 text-red-500 hidden"></div>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // 加载分类列表
+      loadCategories();
+      
+      // 搜索表单提交事件
+      document.getElementById('search-form').addEventListener('submit', (e) => {
+        e.preventDefault(); // 阻止表单默认提交
+        searchEvents();
+      });
+    });
+    
+    // 加载分类列表（填充下拉框）
+    function loadCategories() {
+      fetch('http://localhost:3000/api/categories')
+        .then(response => {
+          if (!response.ok) throw new Error('Failed to load categories');
+          return response.json();
+        })
+        .then(data => {
+          if (data.success && data.data.length > 0) {
+            const categorySelect = document.getElementById('category');
+            data.data.forEach(category => {
+              const option = document.createElement('option');
+              option.value = category.category_id;
+              option.textContent = category.category_name;
+              categorySelect.appendChild(option);
+            });
+          }
+        })
+        .catch(error => {
+          console.error('加载分类失败:', error);
+        });
+    }
+    
+    // 搜索事件
+    function searchEvents() {
+      // 获取表单数据
+      const date = document.getElementById('date').value;
+      const location = document.getElementById('location').value;
+      const categoryId = document.getElementById('category').value;
+      
+      // 构建搜索URL
+      let url = 'http://localhost:3000/api/events/search?';
+      const params = [];
+      if (date) params.push(`date=${date}`);
+      if (location) params.push(`location=${encodeURIComponent(location)}`);
+      if (categoryId) params.push(`categoryId=${categoryId}`);
+      url += params.join('&');
+      
+      // 显示加载状态
+      document.getElementById('results').classList.add('hidden');
+      document.getElementById('error').classList.add('hidden');
+      document.getElementById('loading').classList.remove('hidden');
+      
+      // 调用搜索API
+      fetch(url)
+        .then(response => {
+          if (!response.ok) throw new Error(`Search failed: ${response.status}`);
+          return response.json();
+        })
+        .then(data => {
+          // 隐藏加载状态
+          document.getElementById('loading').classList.add('hidden');
+          const resultsContainer = document.getElementById('results');
+          resultsContainer.classList.remove('hidden');
+          
+          if (data.success && data.data.length > 0) {
+            resultsContainer.innerHTML = ''; // 清空之前的结果
+            data.data.forEach(event => {
+              const card = document.createElement('div');
+              card.className = 'bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow';
+              card.innerHTML = `
+                <div class="h-48 bg-cover bg-center" style="background-image: url('https://picsum.photos/seed/${event.event_id}/600/400')"></div>
+                <div class="p-5">
+                  <h3 class="text-xl font-bold mb-2">${event.event_name}</h3>
+                  <div class="space-y-2 text-gray-600">
+                    <p><i class="fas fa-calendar mr-2"></i>${new Date(event.event_date).toLocaleDateString()}</p>
+                    <p><i class="fas fa-map-marker mr-2"></i>${event.event_location}</p>
+                    <p><i class="fas fa-ticket mr-2"></i>$${event.event_ticket_price.toFixed(2)}</p>
+                    <p><i class="fas fa-tag mr-2"></i>${event.category_name}</p>
+                  </div>
+                  <div class="mt-4">
+                    <a href="detail.html?id=${event.event_id}" class="inline-block bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">
+                      View Details
+                    </a>
+                  </div>
+                </div>
+              `;
+              resultsContainer.appendChild(card);
+            });
+          } else {
+            resultsContainer.innerHTML = '<p class="col-span-full text-center py-10 text-gray-500">No events match your criteria.</p>';
+          }
+        })
+        .catch(error => {
+          document.getElementById('loading').classList.add('hidden');
+          const errorDiv = document.getElementById('error');
+          errorDiv.classList.remove('hidden');
+          errorDiv.innerHTML = `
+            <i class="fas fa-exclamation-circle text-2xl"></i>
+            <p class="mt-2">Search failed: ${error.message}</p>
+          `;
+          console.error('搜索失败:', error);
+        });
+    }
+  </script>
+</body>
+</html>
